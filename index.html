@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Find the Impostor – Comparatives</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:'Nunito',sans-serif;background:#0d0d1a;color:#eef0f2}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 20% 50%,rgba(26,60,100,0.3) 0%,transparent 60%),radial-gradient(ellipse at 80% 20%,rgba(100,26,60,0.2) 0%,transparent 50%);pointer-events:none;z-index:0}
+
+/* Every screen fills the viewport exactly */
+.screen{display:none;position:fixed;inset:0;z-index:1;overflow-y:auto;overflow-x:hidden;padding:clamp(8px,2vh,24px) clamp(8px,2vw,24px)}
+.screen.active{display:flex;flex-direction:column;align-items:center;justify-content:center}
+
+/* Fluid type scale */
+:root{
+  /* ============================================
+     FONT SIZE SCALE — edit these to resize text
+     Each uses clamp(min, fluid, max)
+     Increase the MAX value to make text bigger
+     on large projector screens.
+     ============================================ */
+  --fs-xl: clamp(2.2rem,  5vw,   4rem);    /* Logo / big titles        */
+  --fs-lg: clamp(1.5rem,  3vw,   2.6rem);  /* Round label / headings   */
+  --fs-md: clamp(1.1rem,  2vw,   1.5rem);  /* Reveal reason / body     */
+  --fs-sm: clamp(1rem,    1.8vw, 1.3rem);  /* Sentences / buttons      */
+  --fs-xs: clamp(0.85rem, 1.4vw, 1.05rem); /* Labels / team names      */
+
+  /* Crewmate card sentence text (most important for students to read) */
+  --fs-sentence: clamp(1.1rem, 2vw, 1.5rem);
+
+  /* Option letter (A / B / C) above each crewmate */
+  --fs-option: clamp(1.8rem, 3.5vw, 2.8rem);
+
+  /* MAP text (SVG uses px — viewBox is fixed 820×480)     */
+  --map-num-size:   26px;   /* Room number: 1 2 3 … 10      */
+  --map-label-size: 14px;   /* Room name: CAFETERIA, O2 …   */
+
+  --gap:clamp(8px,1.5vw,20px);
+  --pad:clamp(12px,2vw,28px);
+  --crew-size:clamp(56px,7vw,100px);
+}
+
+h1.logo{font-family:'Fredoka One',cursive;font-size:var(--fs-xl);color:#e94560;text-shadow:0 0 30px rgba(233,69,96,0.5);letter-spacing:2px;margin-bottom:4px;text-align:center}
+.subtitle{color:#8892a4;font-size:var(--fs-sm);margin-bottom:clamp(16px,3vh,36px);letter-spacing:1px;text-transform:uppercase;font-weight:700;text-align:center}
+
+.card{background:#1a1a2e;border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:var(--pad);width:100%;max-width:min(700px,96vw)}
+.btn{font-family:'Nunito',sans-serif;font-weight:800;font-size:var(--fs-sm);border:none;border-radius:12px;padding:clamp(10px,1.5vh,14px) clamp(18px,2.5vw,32px);cursor:pointer;transition:all 0.2s;letter-spacing:0.5px;white-space:nowrap}
+.btn-primary{background:#e94560;color:#fff}
+.btn-primary:hover{background:#c73350;transform:translateY(-2px)}
+.btn-secondary{background:#16213e;color:#8892a4;border:1px solid rgba(255,255,255,0.1)}
+.btn-secondary:hover{background:#1f2d4a;color:#eef0f2}
+.btn-success{background:#0f9b58;color:#fff}
+.btn-success:hover{background:#0d8a4e}
+
+label{display:block;color:#8892a4;font-size:var(--fs-xs);font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px}
+input[type=text],input[type=number],select{width:100%;background:#0d0d1a;border:1px solid rgba(255,255,255,0.1);border-radius:10px;color:#eef0f2;font-family:'Nunito',sans-serif;font-size:var(--fs-sm);padding:8px 12px;outline:none;transition:border-color 0.2s}
+input[type=text]:focus,input[type=number]:focus,select:focus{border-color:#e94560}
+select option{background:#1a1a2e}
+.team-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.team-color-dot{width:16px;height:16px;border-radius:50%;flex-shrink:0}
+.heart{font-size:var(--fs-sm);transition:all 0.3s;line-height:1}
+.heart.lost{opacity:0.2;filter:grayscale(1)}
+
+/* MAP SCREEN — full width layout */
+#map-screen .game-layout{display:flex;gap:var(--gap);width:100%;max-width:min(1100px,98vw);align-items:flex-start}
+.map-header{text-align:center;margin-bottom:clamp(8px,1.5vh,16px)}
+.map-header h2{font-family:'Fredoka One',cursive;font-size:var(--fs-lg);color:#4a90d9}
+.map-header p{color:#8892a4;font-size:var(--fs-sm);margin-top:4px}
+#skeld-map{width:100%;height:auto;max-height:calc(100vh - 180px);cursor:pointer}
+.map-zone{fill:#1a2a4a;stroke:#2a4a7a;stroke-width:2;transition:all 0.3s;cursor:pointer}
+.map-zone:hover:not(.used){fill:#2a3a6a;stroke:#4a90d9}
+.map-zone.used{fill:#0d1520;stroke:#1a2a3a;cursor:not-allowed;opacity:0.5}
+.map-zone.active-zone{fill:#1a3a6a;stroke:#e94560;stroke-width:3}
+.zone-num{fill:#eef0f2;font-family:'Fredoka One',cursive;font-size:var(--map-num-size,26px);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.zone-num.used-text{fill:#2a4a7a}
+.zone-label{fill:#8892a4;font-size:var(--map-label-size,14px);text-anchor:middle;pointer-events:none;font-family:'Nunito',sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:0.5px}
+
+/* TEAMS SIDEBAR */
+.teams-panel{background:#1a1a2e;border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:clamp(10px,1.5vw,16px);width:clamp(150px,18vw,220px);flex-shrink:0;max-height:calc(100vh - 80px);overflow-y:auto}
+.teams-panel h3{font-family:'Fredoka One',cursive;font-size:var(--fs-sm);color:#8892a4;margin-bottom:10px;text-align:center;text-transform:uppercase;letter-spacing:1px}
+.team-card{border-radius:10px;padding:clamp(6px,1vw,10px) 10px;margin-bottom:6px;border:1px solid rgba(255,255,255,0.06)}
+.team-card.picking{border-color:#e94560;background:rgba(233,69,96,0.1)}
+.team-name{font-weight:800;font-size:var(--fs-xs)}
+.round-info{font-family:'Fredoka One',cursive;font-size:var(--fs-lg);color:#4a90d9;text-align:center;margin-bottom:4px}
+
+/* VOTING SCREEN — fills viewport with no scroll */
+#vote-screen{padding:clamp(6px,1vh,16px)}
+.vote-inner{display:flex;gap:var(--gap);width:100%;max-width:min(1200px,98vw);align-items:flex-start;height:calc(100vh - clamp(12px,2vh,32px))}
+.vote-main{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:center;gap:clamp(6px,1vh,14px)}
+.vote-header{text-align:center}
+.phase-badge{display:inline-block;background:rgba(74,144,217,0.2);color:#4a90d9;font-size:var(--fs-xs);font-weight:800;padding:3px 12px;border-radius:20px;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px}
+.danger-badge{background:rgba(233,69,96,0.2);color:#e94560}
+
+/* Crewmate cards — always 3 in a row, fluid sizing */
+.crewmates-row{display:flex;gap:clamp(10px,1.5vw,24px);justify-content:center;width:100%}
+.crewmate-option{background:#0d0d1a;border:2px solid rgba(255,255,255,0.1);border-radius:16px;padding:clamp(10px,1.5vw,20px);flex:1;text-align:center;cursor:default;transition:all 0.3s;display:flex;flex-direction:column;align-items:center;min-width:0}
+.crewmate-option.revealed-impostor{border-color:#e94560;background:rgba(233,69,96,0.1)}
+.crewmate-option.revealed-safe{border-color:#0f9b58;background:rgba(15,155,88,0.08)}
+.option-label{font-family:'Fredoka One',cursive;font-size:var(--fs-option);color:#4a90d9;margin-bottom:6px}
+.sentence{font-size:var(--fs-sentence);font-weight:700;line-height:1.5;color:#eef0f2;min-height:0;display:flex;align-items:center;justify-content:center;text-align:center}
+.error-tag{display:inline-block;background:rgba(233,69,96,0.2);color:#e94560;font-size:var(--fs-xs);font-weight:800;padding:3px 10px;border-radius:20px;margin-top:6px}
+.odd-tag{display:inline-block;background:rgba(245,166,35,0.2);color:#f5a623;font-size:var(--fs-xs);font-weight:800;padding:3px 10px;border-radius:20px;margin-top:6px}
+
+/* Timer */
+.timer-ring{display:flex;align-items:center;justify-content:center}
+#timer-svg circle.track{fill:none;stroke:rgba(255,255,255,0.1);stroke-width:6}
+#timer-svg circle.prog{fill:none;stroke:#4a90d9;stroke-width:6;stroke-linecap:round;stroke-dasharray:220;stroke-dashoffset:0;transition:stroke-dashoffset 1s linear,stroke 0.3s}
+
+/* REVEAL SCREEN */
+.reveal-inner{width:100%;max-width:min(900px,96vw);display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.5vh,16px);text-align:center}
+.impostor-text{font-family:'Fredoka One',cursive;font-size:clamp(2.2rem,5vw,3.8rem);color:#e94560}
+.reveal-reason{background:#0d0d1a;border-radius:12px;padding:clamp(8px,1.5vw,14px) clamp(12px,2vw,20px);color:#8892a4;font-size:var(--fs-md);max-width:600px;width:100%}
+
+/* Reveal: impostor + all teams side by side */
+.reveal-layout{display:flex;gap:clamp(16px,3vw,40px);align-items:flex-start;justify-content:center;width:100%;flex-wrap:wrap}
+.reveal-impostor-col{display:flex;flex-direction:column;align-items:center;gap:8px}
+.reveal-impostor-card{background:#0d0d1a;border:2px solid #e94560;border-radius:16px;padding:clamp(12px,2vw,24px);text-align:center;min-width:clamp(160px,20vw,240px)}
+.reveal-teams-col{display:flex;flex-direction:column;gap:8px;flex:1;min-width:clamp(240px,40vw,480px)}
+.reveal-teams-title{color:#8892a4;font-size:var(--fs-xs);font-weight:700;text-transform:uppercase;letter-spacing:1px;text-align:center}
+
+/* Life update grid — horizontal strips */
+.life-update-grid{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%}
+.life-team-btn{border-radius:12px;padding:clamp(8px,1vw,12px) clamp(10px,1.5vw,16px);border:2px solid rgba(255,255,255,0.1);background:#0d0d1a;cursor:pointer;text-align:center;transition:all 0.2s;display:flex;align-items:center;gap:10px;min-width:clamp(130px,18vw,180px)}
+.life-team-btn:hover{border-color:#e94560}
+.life-team-btn.wrong{border-color:#e94560;background:rgba(233,69,96,0.1)}
+.life-team-btn.correct{border-color:#0f9b58;background:rgba(15,155,88,0.1)}
+.life-team-name{font-weight:800;font-size:var(--fs-sm)}
+.life-team-lives{font-size:var(--fs-xs);color:#8892a4;margin-top:2px}
+
+/* TASK SCREEN */
+.task-gap{font-size:clamp(1.6rem,3.5vw,2.6rem);font-weight:900;color:#eef0f2;text-align:center;margin:12px 0;line-height:1.6}
+.gap-blank{display:inline-block;min-width:80px;border-bottom:4px solid #4a90d9;color:#4a90d9;padding:0 8px;font-style:italic}
+
+/* PODIUM */
+.podium-row{display:flex;align-items:flex-end;justify-content:center;gap:clamp(10px,2vw,20px);margin:20px 0;flex-wrap:wrap}
+.podium-place{text-align:center}
+.podium-block{border-radius:12px 12px 0 0;display:flex;align-items:center;justify-content:center;font-family:'Fredoka One',cursive;color:#fff;margin:0 auto}
+.podium-team-name{font-weight:800;font-size:var(--fs-sm);margin-top:6px}
+.podium-lives{color:#8892a4;font-size:var(--fs-xs)}
+.crewmate-svg{margin:0 auto 4px;display:block}
+.controls-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.manual-panel{background:#0d0d1a;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:10px;width:100%}
+.manual-panel summary{cursor:pointer;color:#8892a4;font-size:var(--fs-xs);font-weight:700}
+.manual-row{display:flex;align-items:center;gap:8px;margin-top:6px}
+.manual-row input[type=number]{width:60px;text-align:center}
+.lives-display{display:flex;gap:3px;align-items:center;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<!-- SETUP SCREEN -->
+<div class="screen active" id="setup-screen">
+  <h1 class="logo">🚀 Find the Impostor</h1>
+  <p class="subtitle">Comparatives: than &amp; as...as</p>
+  <div class="card">
+    <div style="display:flex;gap:16px;margin-bottom:16px;flex-wrap:wrap">
+      <div style="flex:1;min-width:140px">
+        <label>Number of Teams</label>
+        <select id="team-count" onchange="updateTeamInputs()">
+          <option value="2">2 Teams</option>
+          <option value="3">3 Teams</option>
+          <option value="4">4 Teams</option>
+          <option value="5">5 Teams</option>
+          <option value="6" selected>6 Teams</option>
+          <option value="7">7 Teams</option>
+          <option value="8">8 Teams</option>
+        </select>
+      </div>
+      <div style="flex:1;min-width:140px">
+        <label>Starting Lives</label>
+        <select id="start-lives">
+          <option value="3">3 Lives</option>
+          <option value="4">4 Lives</option>
+          <option value="5" selected>5 Lives</option>
+          <option value="6">6 Lives</option>
+        </select>
+      </div>
+    </div>
+    <div id="team-inputs"></div>
+    <div style="text-align:center;margin-top:20px">
+      <button class="btn btn-primary" onclick="startGame()" style="font-size:1.1rem;padding:14px 40px">🚀 Start Game</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAP SCREEN -->
+<div class="screen" id="map-screen">
+  <div class="game-layout">
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center">
+      <div class="map-header">
+        <div class="round-info" id="map-round-label">Round 1 of 10</div>
+        <h2>Choose a Location</h2>
+        <p id="picking-team-label">Team picking...</p>
+      </div>
+      <svg id="skeld-map" viewBox="0 0 820 480" xmlns="http://www.w3.org/2000/svg">
+        <rect x="5" y="5" width="810" height="470" rx="12" fill="#0a0f1e" stroke="#1a2a4a" stroke-width="2"/>
+        <rect class="map-zone" id="zone-1" x="20" y="20" width="200" height="140" rx="10" onclick="pickZone(1)"/>
+        <text class="zone-num" id="znum-1" x="120" y="75">1</text>
+        <text class="zone-label" x="120" y="105">CAFETERIA</text>
+        <rect class="map-zone" id="zone-2" x="240" y="20" width="150" height="100" rx="10" onclick="pickZone(2)"/>
+        <text class="zone-num" id="znum-2" x="315" y="58">2</text>
+        <text class="zone-label" x="315" y="83">WEAPONS</text>
+        <rect class="map-zone" id="zone-3" x="650" y="20" width="155" height="120" rx="10" onclick="pickZone(3)"/>
+        <text class="zone-num" id="znum-3" x="727" y="68">3</text>
+        <text class="zone-label" x="727" y="95">NAVIGATION</text>
+        <rect class="map-zone" id="zone-4" x="410" y="20" width="130" height="80" rx="10" onclick="pickZone(4)"/>
+        <text class="zone-num" id="znum-4" x="475" y="50">4</text>
+        <text class="zone-label" x="475" y="75">O2</text>
+        <rect class="map-zone" id="zone-5" x="650" y="160" width="155" height="100" rx="10" onclick="pickZone(5)"/>
+        <text class="zone-num" id="znum-5" x="727" y="200">5</text>
+        <text class="zone-label" x="727" y="225">SHIELDS</text>
+        <rect class="map-zone" id="zone-6" x="20" y="180" width="160" height="120" rx="10" onclick="pickZone(6)"/>
+        <text class="zone-num" id="znum-6" x="100" y="230">6</text>
+        <text class="zone-label" x="100" y="257">MEDBAY</text>
+        <rect class="map-zone" id="zone-7" x="20" y="320" width="130" height="100" rx="10" onclick="pickZone(7)"/>
+        <text class="zone-num" id="znum-7" x="85" y="360">7</text>
+        <text class="zone-label" x="85" y="387">UPPER ENG.</text>
+        <rect class="map-zone" id="zone-8" x="200" y="320" width="150" height="140" rx="10" onclick="pickZone(8)"/>
+        <text class="zone-num" id="znum-8" x="275" y="382">8</text>
+        <text class="zone-label" x="275" y="408">ELECTRICAL</text>
+        <rect class="map-zone" id="zone-9" x="370" y="300" width="190" height="160" rx="10" onclick="pickZone(9)"/>
+        <text class="zone-num" id="znum-9" x="465" y="373">9</text>
+        <text class="zone-label" x="465" y="400">STORAGE</text>
+        <rect class="map-zone" id="zone-10" x="580" y="300" width="225" height="160" rx="10" onclick="pickZone(10)"/>
+        <text class="zone-num" id="znum-10" x="692" y="373">10</text>
+        <text class="zone-label" x="692" y="400">REACTOR</text>
+        <rect x="220" y="100" width="20" height="60" fill="#0f1828" stroke="#1a2a4a" stroke-width="1"/>
+        <rect x="390" y="60" width="20" height="40" fill="#0f1828" stroke="#1a2a4a" stroke-width="1"/>
+        <rect x="550" y="60" width="100" height="20" fill="#0f1828" stroke="#1a2a4a" stroke-width="1"/>
+        <rect x="630" y="60" width="20" height="100" fill="#0f1828" stroke="#1a2a4a" stroke-width="1"/>
+        <rect x="180" y="280" width="20" height="40" fill="#0f1828" stroke="#1a2a4a" stroke-width="1"/>
+        <rect x="360" y="240" width="140" height="20" fill="#0f1828" stroke="#1a2a4a" stroke-width="1"/>
+        <rect x="560" y="240" width="20" height="60" fill="#0f1828" stroke="#1a2a4a" stroke-width="1"/>
+        <rect x="150" y="360" width="50" height="20" fill="#0f1828" stroke="#1a2a4a" stroke-width="1"/>
+      </svg>
+    </div>
+    <div class="teams-panel" id="map-teams-panel"></div>
+  </div>
+</div>
+
+<!-- VOTE SCREEN -->
+<div class="screen" id="vote-screen">
+  <div class="vote-inner">
+    <div class="vote-main">
+      <div class="vote-header">
+        <div class="phase-badge">Vote Now!</div>
+        <div class="round-info" id="vote-round-label">Round 1 of 10</div>
+        <p style="color:#8892a4;font-size:var(--fs-xs)">Which crewmate is the impostor?</p>
+      </div>
+      <div class="timer-ring">
+        <svg id="timer-svg" viewBox="0 0 90 90" style="width:clamp(60px,8vh,90px);height:clamp(60px,8vh,90px)">
+          <circle class="track" cx="45" cy="45" r="35"/>
+          <circle class="prog" id="timer-prog" cx="45" cy="45" r="35" transform="rotate(-90 45 45)"/>
+          <text id="timer-num" x="45" y="45" font-family="'Fredoka One',cursive" font-size="22" fill="#eef0f2" text-anchor="middle" dominant-baseline="central">30</text>
+        </svg>
+      </div>
+      <div class="crewmates-row" id="crewmates-row" style="flex:1;align-items:stretch"></div>
+      <div class="controls-row">
+        <button class="btn btn-primary" id="reveal-btn" onclick="revealImpostor()" style="display:none">🔍 Reveal Impostor</button>
+        <button class="btn btn-secondary" onclick="stopTimerAndReveal()" id="stop-timer-btn">⏱ Stop Timer Early</button>
+      </div>
+    </div>
+    <div class="teams-panel" id="vote-teams-panel"></div>
+  </div>
+</div>
+
+<!-- REVEAL SCREEN -->
+<div class="screen" id="reveal-screen">
+  <div class="reveal-inner">
+    <div class="phase-badge danger-badge">Impostor Found!</div>
+    <div class="impostor-text" id="reveal-title">C was the Impostor!</div>
+
+    <!-- Impostor card + team voting buttons side by side -->
+    <div class="reveal-layout">
+      <div class="reveal-impostor-col">
+        <div class="reveal-impostor-card" id="reveal-impostor-card"></div>
+        <div class="reveal-reason" id="reveal-reason"></div>
+      </div>
+      <div class="reveal-teams-col">
+        <div class="reveal-teams-title">Click teams that voted WRONG — they lose a life</div>
+        <div class="life-update-grid" id="life-update-grid"></div>
+        <div class="controls-row" style="margin-top:8px">
+          <button class="btn btn-success" onclick="applyLifeChanges()">✅ Apply &amp; Continue</button>
+        </div>
+        <details class="manual-panel" style="margin-top:8px">
+          <summary>⚙️ Manual life override</summary>
+          <div id="manual-lives-inputs"></div>
+        </details>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TASK SCREEN -->
+<div class="screen" id="task-screen">
+  <div class="card" style="max-width:min(700px,96vw);text-align:center">
+    <div class="phase-badge" style="background:rgba(245,166,35,0.2);color:#f5a623">⚡ Task Challenge!</div>
+    <h2 style="font-family:'Fredoka One',cursive;font-size:var(--fs-lg);margin:10px 0;color:#f5a623">Complete the Sentence</h2>
+    <p style="color:#8892a4;font-size:var(--fs-sm);margin-bottom:6px">First to write the correct answer wins a life!</p>
+    <div class="task-gap" id="task-sentence"></div>
+    <button class="btn btn-primary" onclick="showTaskAnswer()" id="show-task-btn" style="margin:12px auto;display:block">Show Answer</button>
+    <div id="task-answer-area" style="display:none">
+      <div style="background:#0d0d1a;border-radius:12px;padding:16px;margin:10px 0">
+        <p style="color:#8892a4;font-size:var(--fs-xs);font-weight:700;margin-bottom:4px">ANSWER:</p>
+        <p style="font-family:'Fredoka One',cursive;font-size:clamp(1.5rem,3vw,2rem);color:#0f9b58" id="task-answer-text"></p>
+      </div>
+      <p style="color:#8892a4;font-size:var(--fs-sm);margin-bottom:10px">Which team answered correctly first?</p>
+      <div class="life-update-grid" id="task-winner-grid"></div>
+      <div class="controls-row" style="margin-top:14px">
+        <button class="btn btn-secondary" onclick="skipTaskWinner()">No winner / Skip</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- END SCREEN -->
+<div class="screen" id="end-screen">
+  <h1 class="logo">🏆 Game Over!</h1>
+  <div class="card" style="max-width:min(700px,96vw);text-align:center">
+    <div class="podium-row" id="podium-row"></div>
+    <div id="full-standings" style="margin-top:16px"></div>
+    <div class="controls-row" style="margin-top:20px">
+      <button class="btn btn-primary" onclick="location.reload()">🔄 Play Again</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const TEAM_COLORS=['#e94560','#4a90d9','#0f9b58','#f5a623','#9b59b6','#e67e22','#1abc9c','#e74c3c'];
+const TEAM_NAMES_DEFAULT=['Red','Blue','Green','Yellow','Purple','Orange','Teal','Pink'];
+
+const QUESTIONS=[
+  {a:"She is taller than her brother.",b:"He runs faster than me.",c:"My bag is heavier then yours.",imp:'c',type:'error',reason:'"then" should be "than"'},
+  {a:"This book is harder than that one.",b:"He is smarter than his classmate.",c:"She sings more beautiful than her sister.",imp:'c',type:'error',reason:'"more beautiful" should be "more beautifully" (adverb)'},
+  {a:"Dogs are more loyal than cats.",b:"Gold is more expensive than silver.",c:"Ice cream is more better than cake.",imp:'c',type:'error',reason:'"more better" is a double comparative — just "better"'},
+  {a:"He is older than I thought.",b:"She arrived later than expected.",c:"They are more happier than before.",imp:'c',type:'error',reason:'"more happier" is a double comparative — just "happier"'},
+  {a:"Ha Noi is hotter than Da Lat.",b:"A bus is bigger than a motorbike.",c:"My phone is newer then my laptop.",imp:'c',type:'error',reason:'"then" should be "than"'},
+  {a:"Summer is longer than winter here.",b:"This test is easier than the last one.",c:"He speaks English more better than me.",imp:'c',type:'error',reason:'"more better" is a double comparative — just "better"'},
+  {a:"She woke up earlier than her sister.",b:"The second movie was better than the first.",c:"He is more taller than his father.",imp:'c',type:'error',reason:'"more taller" is a double comparative — just "taller"'},
+  {a:"A train is faster than a bicycle.",b:"This soup is saltier than yesterday's.",c:"Her dress is more prettier than mine.",imp:'c',type:'error',reason:'"more prettier" is a double comparative — just "prettier"'},
+  {a:"Maths is harder than English for me.",b:"Ha Long Bay is more beautiful than I expected.",c:"She is more younger than her classmate.",imp:'c',type:'error',reason:'"more younger" is a double comparative — just "younger"'},
+  {a:"Learning English is easier than learning Chinese.",b:"Today is hotter than yesterday.",c:"His score was more higher than mine.",imp:'c',type:'error',reason:'"more higher" is a double comparative — just "higher"'},
+  {a:"She is as tall as her mother.",b:"He is as fast as a cheetah.",c:"The coffee is as hotter as the tea.",imp:'c',type:'error',reason:'"hotter" should be the base form "hot" in as...as'},
+  {a:"This bag is not as heavy as that one.",b:"He is not as old as he looks.",c:"She is as more careful as her brother.",imp:'c',type:'error',reason:'"more" does not belong in an as...as structure'},
+  {a:"Ha Noi is as busy as Ho Chi Minh City.",b:"Her score is as high as mine.",c:"My laptop is as expensive than yours.",imp:'c',type:'error',reason:'"than" breaks the as...as structure — should be "as"'},
+  {a:"He can run as fast as a bicycle.",b:"This task is not as hard as I thought.",c:"She is as intelligent than her sister.",imp:'c',type:'error',reason:'"than" breaks the as...as structure — should be "as"'},
+  {a:"The weather today is not as hot as yesterday.",b:"He speaks as clearly as a native speaker.",c:"My dog is as bigger as your dog.",imp:'c',type:'error',reason:'"bigger" should be the base form "big" in as...as'},
+  {a:"This room is as large as the other one.",b:"Her voice is as soft as before.",c:"He arrived as more quickly as possible.",imp:'c',type:'error',reason:'"more" does not belong in an as...as structure'},
+  {a:"She is as kind as her mother.",b:"His English is not as good as his French.",c:"The train is as faster as the bus.",imp:'c',type:'error',reason:'"faster" should be the base form "fast" in as...as'},
+  {a:"This jacket is not as warm as that one.",b:"He is as tall as his father now.",c:"She sings as more beautifully as a singer.",imp:'c',type:'error',reason:'"more" does not belong in an as...as structure'},
+  {a:"She is taller than her sister.",b:"He runs faster than his friend.",c:"The cat is as fast as the dog.",imp:'c',type:'odd',reason:'A and B use "than" comparatives. C is the odd one out — it uses "as...as"'},
+  {a:"This exam is not as hard as the last one.",b:"Ha Noi is not as cold as Sa Pa.",c:"He is smarter than everyone in class.",imp:'c',type:'odd',reason:'A and B use "as...as". C is the odd one out — it uses "than"'},
+  {a:"Gold is more expensive than silver.",b:"A plane is faster than a train.",c:"My score is as high as yours.",imp:'c',type:'odd',reason:'A and B use "than". C is the odd one out — it uses "as...as"'},
+  {a:"She is as tall as her mother.",b:"He is as busy as his boss.",c:"The weather is worse than last week.",imp:'c',type:'odd',reason:'A and B use "as...as". C is the odd one out — it uses "than"'},
+  {a:"This city is not as noisy as the capital.",b:"His grade is not as good as hers.",c:"She arrived later than I expected.",imp:'c',type:'odd',reason:'A and B use "as...as". C is the odd one out — it uses "than"'},
+  {a:"He is older than his classmate.",b:"This test is harder than the last one.",c:"The coffee is as hot as the tea.",imp:'c',type:'odd',reason:'A and B use "than". C is the odd one out — it uses "as...as"'},
+  {a:"She is as smart as her brother.",b:"He speaks as clearly as his teacher.",c:"My phone is newer than yours.",imp:'c',type:'odd',reason:'A and B use "as...as". C is the odd one out — it uses "than"'},
+  {a:"My sister is taller than me.",b:"This coffee is stronger than tea.",c:"He finished the test more quicker than expected.",imp:'c',type:'error',reason:'"more quicker" is a double comparative — just "more quickly"'},
+  {a:"She studies harder than her friend.",b:"The mountains are colder than the coast.",c:"His answer was more worser than mine.",imp:'c',type:'error',reason:'"more worser" is a double comparative — just "worse"'},
+  {a:"Spring is warmer than winter.",b:"The second task is more difficult than the first.",c:"He speaks as louder as a teacher.",imp:'c',type:'error',reason:'"louder" should be the base form "loud" in as...as'},
+  {a:"She is not as tired as yesterday.",b:"His homework is not as neat as hers.",c:"The soup is as more salty as before.",imp:'c',type:'error',reason:'"more" does not belong in an as...as structure'},
+  {a:"The city is more crowded than the village.",b:"English is more important than ever.",c:"She dances as more gracefully as a professional.",imp:'c',type:'error',reason:'"more" does not belong in an as...as structure'},
+];
+
+const TASKS=[
+  {answer:"as",full:"Ha Noi is not as cold <span class='gap-blank'>as</span> Sa Pa in winter."},
+  {answer:"than",full:"She is taller <span class='gap-blank'>than</span> her older sister."},
+  {answer:"as",full:"This homework is not as hard <span class='gap-blank'>as</span> I thought."},
+  {answer:"than",full:"A motorbike is faster <span class='gap-blank'>than</span> a bicycle."},
+  {answer:"strong",full:"He is not as <span class='gap-blank'>strong</span> as his friend."},
+  {answer:"as",full:"Today is just <span class='gap-blank'>as</span> hot as yesterday."},
+  {answer:"than",full:"Dogs are more loyal <span class='gap-blank'>than</span> cats."},
+  {answer:"as",full:"Her English is as good <span class='gap-blank'>as</span> a native speaker's."},
+  {answer:"as",full:"This bag is not <span class='gap-blank'>as</span> heavy as that one."},
+  {answer:"as",full:"He arrived <span class='gap-blank'>as</span> early as possible."},
+];
+
+let state={teams:[],round:0,totalRounds:10,questions:[],tasks:[],taskTriggers:new Set(),usedZones:new Set(),currentQ:null,currentTask:null,timerInterval:null,timerSeconds:30,wrongTeams:new Set(),phase:'setup'};
+
+function shuffle(arr){let a=[...arr];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+function updateTeamInputs(){
+  const n=parseInt(document.getElementById('team-count').value);
+  const c=document.getElementById('team-inputs');c.innerHTML='';
+  for(let i=0;i<n;i++){
+    const r=document.createElement('div');r.className='team-row';
+    r.innerHTML=`<div class="team-color-dot" style="background:${TEAM_COLORS[i]}"></div><input type="text" id="tname-${i}" value="${TEAM_NAMES_DEFAULT[i]}" style="flex:1"/>`;
+    c.appendChild(r);
+  }
+}
+
+function startGame(){
+  const n=parseInt(document.getElementById('team-count').value);
+  const lives=parseInt(document.getElementById('start-lives').value);
+  state.teams=[];
+  for(let i=0;i<n;i++){
+    const name=document.getElementById(`tname-${i}`).value||TEAM_NAMES_DEFAULT[i];
+    state.teams.push({name,color:TEAM_COLORS[i],lives,maxLives:lives,ghost:false});
+  }
+  const qShuffled=shuffle(QUESTIONS).slice(0,30);
+  state.questions=qShuffled.map(q=>{
+    const slot=Math.floor(Math.random()*3);
+    const labels=['a','b','c'];
+    const sentences=[q.a,q.b,q.c];
+    const newOrder=[0,1,2];
+    [newOrder[slot],newOrder[2]]=[newOrder[2],newOrder[slot]];
+    return {a:sentences[newOrder[0]],b:sentences[newOrder[1]],c:sentences[newOrder[2]],imp:labels[slot],type:q.type,reason:q.reason};
+  });
+  state.tasks=shuffle(TASKS);
+  state.taskTriggers=new Set([2,5,7,9]);
+  state.round=0;
+  showMap();
+}
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// MAP
+function showMap(){
+  clearTimer();state.phase='map';
+  updateMapTeamsPanel();
+  const pt=state.teams[state.round%state.teams.length];
+  document.getElementById('map-round-label').textContent=`Round ${state.round+1} of ${state.totalRounds}`;
+  document.getElementById('picking-team-label').innerHTML=`<span style="color:${pt.color};font-weight:800">${pt.name}</span> is picking a location`;
+  for(let i=1;i<=10;i++){
+    const z=document.getElementById(`zone-${i}`);
+    const zn=document.getElementById(`znum-${i}`);
+    if(!z)continue;
+    if(state.usedZones.has(i)){z.classList.add('used');z.classList.remove('active-zone');if(zn)zn.classList.add('used-text');}
+    else{z.classList.remove('used','active-zone');if(zn)zn.classList.remove('used-text');}
+  }
+  showScreen('map-screen');
+}
+
+function pickZone(n){
+  if(state.usedZones.has(n))return;
+  state.usedZones.add(n);
+  document.getElementById(`zone-${n}`).classList.add('active-zone');
+  if(document.getElementById(`znum-${n}`))document.getElementById(`znum-${n}`).classList.add('used-text');
+  setTimeout(()=>startVote(),600);
+}
+
+function updateMapTeamsPanel(){
+  const panel=document.getElementById('map-teams-panel');
+  panel.innerHTML=`<h3>Teams</h3>`+state.teams.map((t,i)=>`
+    <div class="team-card ${i===state.round%state.teams.length?'picking':''}" style="border-color:${i===state.round%state.teams.length?t.color:'rgba(255,255,255,0.06)'}">
+      <div class="team-name" style="color:${t.color}">${t.name}${t.ghost?' 👻':''}</div>
+      <div class="lives-display">${renderHearts(t)}</div>
+    </div>`).join('');
+}
+
+// VOTING
+function startVote(){
+  state.currentQ=state.questions[state.round];
+  renderVoteScreen();
+  showScreen('vote-screen');
+  startTimer();
+}
+
+function crewmateSVG(color,letter,size=70){
+  const h=Math.round(size*80/70);
+  return `<svg class="crewmate-svg" width="${size}" height="${h}" viewBox="0 0 70 80" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="35" cy="28" rx="22" ry="24" fill="${color}"/>
+    <rect x="13" y="48" width="44" height="26" rx="8" fill="${color}"/>
+    <rect x="8" y="58" width="16" height="20" rx="6" fill="${color}"/>
+    <rect x="46" y="58" width="16" height="20" rx="6" fill="${color}"/>
+    <rect x="18" y="18" width="30" height="16" rx="5" fill="#c8e8f8" opacity="0.9"/>
+    <text x="33" y="29" text-anchor="middle" dominant-baseline="central" font-family="'Fredoka One',cursive" font-size="11" fill="#1a2a4a">${letter}</text>
+    <ellipse cx="35" cy="55" rx="10" ry="6" fill="rgba(0,0,0,0.15)"/>
+  </svg>`;
+}
+
+function renderVoteScreen(){
+  const q=state.currentQ;
+  document.getElementById('vote-round-label').textContent=`Round ${state.round+1} of ${state.totalRounds}`;
+  const row=document.getElementById('crewmates-row');
+  row.innerHTML=['a','b','c'].map((opt,i)=>`
+    <div class="crewmate-option" id="opt-${opt}">
+      ${crewmateSVG(state.teams[(i+state.round)%state.teams.length].color,opt.toUpperCase())}
+      <div class="option-label">${opt.toUpperCase()}</div>
+      <div class="sentence">${q[opt]}</div>
+    </div>`).join('');
+  document.getElementById('reveal-btn').style.display='none';
+  document.getElementById('stop-timer-btn').style.display='inline-block';
+  const vp=document.getElementById('vote-teams-panel');
+  vp.innerHTML=`<h3>Teams</h3>`+state.teams.map(t=>`
+    <div class="team-card">
+      <div class="team-name" style="color:${t.color}">${t.name}${t.ghost?' 👻':''}</div>
+      <div class="lives-display">${renderHearts(t)}</div>
+    </div>`).join('');
+}
+
+let timerVal=30;
+function startTimer(){
+  timerVal=state.timerSeconds;
+  const prog=document.getElementById('timer-prog');
+  const num=document.getElementById('timer-num');
+  prog.style.strokeDashoffset=0;prog.style.stroke='#4a90d9';num.textContent=timerVal;
+  clearTimer();
+  state.timerInterval=setInterval(()=>{
+    timerVal--;num.textContent=timerVal;
+    prog.style.strokeDashoffset=220*(1-timerVal/state.timerSeconds);
+    if(timerVal<=10)prog.style.stroke='#e94560';
+    if(timerVal<=0){clearTimer();document.getElementById('reveal-btn').style.display='inline-block';document.getElementById('stop-timer-btn').style.display='none';}
+  },1000);
+}
+function clearTimer(){if(state.timerInterval){clearInterval(state.timerInterval);state.timerInterval=null;}}
+function stopTimerAndReveal(){
+  clearTimer();
+  document.getElementById('timer-num').textContent='0';
+  document.getElementById('timer-prog').style.strokeDashoffset=220;
+  document.getElementById('reveal-btn').style.display='inline-block';
+  document.getElementById('stop-timer-btn').style.display='none';
+}
+
+// REVEAL — show only impostor card + team voting buttons
+function revealImpostor(){
+  clearTimer();
+  const q=state.currentQ;
+  const impIdx=['a','b','c'].indexOf(q.imp);
+  const impColor=state.teams[(impIdx+state.round)%state.teams.length].color;
+
+  document.getElementById('reveal-title').textContent=`${q.imp.toUpperCase()} was the Impostor!`;
+
+  // Impostor card only
+  document.getElementById('reveal-impostor-card').innerHTML=`
+    ${crewmateSVG(impColor,q.imp.toUpperCase(),90)}
+    <div style="font-family:'Fredoka One',cursive;font-size:clamp(1.6rem,3vw,2.5rem);color:#e94560;margin:8px 0">${q.imp.toUpperCase()}</div>
+    <div style="font-size:var(--fs-md);font-weight:700;color:#eef0f2;line-height:1.5;margin-bottom:10px">${q[q.imp]}</div>
+    ${q.type==='error'?`<span class="error-tag">Grammar Error</span>`:`<span class="odd-tag">Odd One Out</span>`}`;
+
+  document.getElementById('reveal-reason').innerHTML=`<strong>Why?</strong> ${q.reason}`;
+
+  // Team voting buttons
+  state.wrongTeams=new Set();
+  const grid=document.getElementById('life-update-grid');
+  grid.innerHTML=state.teams.map((t,i)=>`
+    <div class="life-team-btn" id="ltb-${i}" onclick="toggleWrong(${i})">
+      ${crewmateSVG(t.color,t.name.charAt(0),36)}
+      <div>
+        <div class="life-team-name" style="color:${t.color}">${t.name}${t.ghost?' 👻':''}</div>
+        <div class="life-team-lives">${renderHeartsText(t)}</div>
+      </div>
+    </div>`).join('');
+
+  const man=document.getElementById('manual-lives-inputs');
+  man.innerHTML=state.teams.map((t,i)=>`
+    <div class="manual-row">
+      <span style="color:${t.color};font-weight:700;flex:1">${t.name}</span>
+      <input type="number" min="0" max="10" value="${t.lives}" id="man-${i}" style="width:60px;text-align:center" onchange="manualSetLives(${i},this.value)"/>
+      <span style="color:#8892a4;font-size:0.8rem">lives</span>
+    </div>`).join('');
+
+  showScreen('reveal-screen');
+}
+
+function toggleWrong(i){
+  const btn=document.getElementById(`ltb-${i}`);
+  if(state.wrongTeams.has(i)){state.wrongTeams.delete(i);btn.classList.remove('wrong');btn.classList.add('correct');}
+  else{state.wrongTeams.add(i);btn.classList.add('wrong');btn.classList.remove('correct');}
+}
+function manualSetLives(i,val){state.teams[i].lives=Math.max(0,parseInt(val)||0);state.teams[i].ghost=state.teams[i].lives===0;}
+
+function applyLifeChanges(){
+  state.wrongTeams.forEach(i=>{const t=state.teams[i];if(!t.ghost){t.lives=Math.max(0,t.lives-1);}if(t.lives===0)t.ghost=true;});
+  state.round++;
+  if(state.round>=state.totalRounds){showEnd();return;}
+  if(state.taskTriggers.has(state.round-1)){showTask();}else{showMap();}
+}
+
+function renderHearts(t){
+  let h='';for(let i=0;i<t.maxLives;i++){h+=`<span class="heart${i>=t.lives?' lost':''}">❤️</span>`;}return h;
+}
+function renderHeartsText(t){return '❤️'.repeat(t.lives)+'🖤'.repeat(Math.max(0,t.maxLives-t.lives));}
+
+// TASK
+function showTask(){
+  const taskIdx=Math.floor(Math.random()*state.tasks.length);
+  state.currentTask=state.tasks[taskIdx];
+  const t=state.currentTask;
+  const blankFull=t.full.replace(`<span class='gap-blank'>${t.answer}</span>`,`<span class="gap-blank" style="color:transparent;min-width:80px;display:inline-block">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>`);
+  document.getElementById('task-sentence').innerHTML=blankFull;
+  document.getElementById('task-answer-area').style.display='none';
+  document.getElementById('show-task-btn').style.display='inline-block';
+  document.getElementById('task-answer-text').textContent='';
+  const grid=document.getElementById('task-winner-grid');
+  grid.innerHTML=state.teams.map((t,i)=>`
+    <div class="life-team-btn" onclick="giveTaskLife(${i})" style="cursor:pointer">
+      ${crewmateSVG(t.color,t.name.charAt(0),36)}
+      <div>
+        <div class="life-team-name" style="color:${t.color}">${t.name}</div>
+        <div class="life-team-lives">${renderHeartsText(t)}</div>
+      </div>
+    </div>`).join('');
+  showScreen('task-screen');
+}
+function showTaskAnswer(){
+  document.getElementById('task-answer-text').textContent=state.currentTask.answer;
+  document.getElementById('task-sentence').innerHTML=state.currentTask.full;
+  document.getElementById('task-answer-area').style.display='block';
+  document.getElementById('show-task-btn').style.display='none';
+}
+function giveTaskLife(i){const t=state.teams[i];if(t.ghost)t.ghost=false;t.lives=Math.min(t.lives+1,t.maxLives+2);showMap();}
+function skipTaskWinner(){showMap();}
+
+// END
+function showEnd(){
+  clearTimer();
+  const sorted=[...state.teams].sort((a,b)=>b.lives-a.lives);
+  const top3=sorted.slice(0,Math.min(3,sorted.length));
+  const medals=['🥇','🥈','🥉'];
+  const blockH=[180,140,110];
+  const blockC=['#f5a623','#8892a4','#cd7f32'];
+  const display=top3.length>=3?[top3[1],top3[0],top3[2]]:top3.length===2?[top3[1],top3[0]]:[top3[0]];
+  const dH=top3.length>=3?[blockH[1],blockH[0],blockH[2]]:top3.length===2?[blockH[1],blockH[0]]:[blockH[0]];
+  const dM=top3.length>=3?[medals[1],medals[0],medals[2]]:top3.length===2?[medals[1],medals[0]]:[medals[0]];
+  const dC=top3.length>=3?[blockC[1],blockC[0],blockC[2]]:top3.length===2?[blockC[1],blockC[0]]:[blockC[0]];
+  document.getElementById('podium-row').innerHTML=display.map((t,i)=>`
+    <div class="podium-place">
+      ${crewmateSVG(t.color,t.name.charAt(0),60)}
+      <div style="font-size:1.4rem">${dM[i]}</div>
+      <div class="podium-block" style="width:clamp(70px,10vw,100px);height:${dH[i]}px;background:${dC[i]}20;border:2px solid ${dC[i]};color:${dC[i]};font-size:2rem">${dM[i]}</div>
+      <div class="podium-team-name" style="color:${t.color}">${t.name}</div>
+      <div class="podium-lives">❤️ ${t.lives}</div>
+    </div>`).join('');
+  document.getElementById('full-standings').innerHTML=
+    `<p style="color:#8892a4;font-size:var(--fs-xs);font-weight:700;margin-bottom:8px;text-transform:uppercase;letter-spacing:1px">Final Standings</p>`
+    +sorted.map((t,i)=>`
+    <div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05)">
+      <span style="color:#8892a4;font-weight:700;width:24px">#${i+1}</span>
+      <div class="team-color-dot" style="background:${t.color}"></div>
+      <span style="font-weight:800;color:${t.color};flex:1">${t.name}${t.ghost?' 👻':''}</span>
+      <span>${renderHeartsText(t)}</span>
+    </div>`).join('');
+  showScreen('end-screen');
+}
+
+updateTeamInputs();
+</script>
+</body>
+</html>
